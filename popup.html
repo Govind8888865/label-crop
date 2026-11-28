@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Meesho SKU Extractor</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      width: 560px;
+      min-height: 200px;
+      max-height: 600px;
+      padding: 0;
+      margin: 0;
+      background: #f8f4fb;
+      color: #333;
+      overflow-y: auto;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #9b27b0 0%, #6a0d8a 100%);
+      color: #fff;
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header .logo { font-size: 22px; }
+    .header h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.2; }
+    .header small { font-size: 11px; opacity: 0.85; }
+
+    /* ── Body content ── */
+    .content { padding: 14px 16px; }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .btn {
+      padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 13px; font-weight: 600; display: flex; align-items: center;
+      gap: 6px; transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #9b27b0; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #7b1fa2; }
+    .btn-pdf    { background: #d32f2f; color: #fff; }
+    .btn-pdf:hover:not(:disabled)    { background: #b71c1c; }
+    .btn-csv    { background: #2e7d32; color: #fff; }
+    .btn-csv:hover:not(:disabled)    { background: #1b5e20; }
+    .btn-excel  { background: #1565c0; color: #fff; }
+    .btn-excel:hover:not(:disabled)  { background: #0d47a1; }
+    .btn-clear  { background: #e0e0e0; color: #333; }
+    .btn-clear:hover:not(:disabled)  { background: #bdbdbd; }
+
+    /* ── Status bar ── */
+    #status {
+      font-size: 12px; color: #555; margin-bottom: 8px; min-height: 16px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    #status.error   { color: #c62828; }
+    #status.success { color: #2e7d32; }
+
+    .spinner {
+      width: 13px; height: 13px; border: 2px solid #bbb;
+      border-top-color: #9b27b0; border-radius: 50%;
+      animation: spin .7s linear infinite; display: none;
+    }
+    .spinner.active { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Summary badges ── */
+    .summary { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .badge-box {
+      background: #fff; border: 1px solid #e0d4f0; border-radius: 8px;
+      padding: 7px 12px; text-align: center; min-width: 90px;
+    }
+    .badge-box .num { font-size: 20px; font-weight: 700; color: #9b27b0; display: block; }
+    .badge-box .lbl { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: .5px; }
+
+    /* ── Filter ── */
+    #filterRow { display: none; margin-bottom: 8px; }
+    #filterInput {
+      width: 100%; padding: 7px 10px; border: 1px solid #ddd;
+      border-radius: 6px; font-size: 12px; outline: none; background: #fff;
+    }
+    #filterInput:focus { border-color: #9b27b0; }
+
+    /* ── Results table ── */
+    #resultTable {
+      display: none; width: 100%; border-collapse: collapse; font-size: 12px;
+      background: #fff; border-radius: 8px; overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    #resultTable thead th {
+      background: #9b27b0; color: #fff; padding: 8px 10px; text-align: left;
+      font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .4px;
+    }
+
+    /* ── Product group header row ── */
+    .product-row {
+      cursor: pointer;
+      user-select: none;
+    }
+    .product-row:hover { background: #ede0f5 !important; }
+    .product-header {
+      background: #f3e5f5;
+      padding: 9px 10px !important;
+      border-bottom: 2px solid #ce93d8;
+      font-size: 13px;
+    }
+    .toggle-icon {
+      font-size: 10px;
+      margin-right: 6px;
+      color: #9b27b0;
+      display: inline-block;
+      width: 12px;
+    }
+    .product-meta {
+      font-size: 11px;
+      color: #888;
+      font-weight: 400;
+      margin-left: 10px;
+    }
+
+    /* ── Variant detail rows ── */
+    .variant-row td { padding: 6px 10px; border-bottom: 1px solid #f0e8f8; }
+    .variant-row:nth-child(odd) { background: #fdfbfe; }
+    .variant-row:hover { background: #f5eef8; }
+
+    .idx-cell { color: #bbb; font-size: 10px; text-align: center; width: 28px; }
+    .sku-cell { font-weight: 600; color: #6a0d8a; word-break: break-word; }
+    .variant-cell { color: #555; }
+    .qty-cell {
+      font-weight: 700; color: #2e7d32; text-align: center; width: 45px;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      font-size: 10px; color: #aaa; text-align: center; padding: 8px 0 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">📦</div>
+    <div>
+      <h2>Meesho Label SKU Extractor</h2>
+      <small>Open a Meesho label PDF in Chrome, then click Extract</small>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="extractBtn">🔍 Extract Labels</button>
+      <button class="btn btn-pdf"   id="exportPdfBtn"   disabled>⬇ PDF</button>
+      <button class="btn btn-csv"   id="exportCsvBtn"   disabled>⬇ CSV</button>
+      <button class="btn btn-excel" id="exportExcelBtn" disabled>⬇ Excel</button>
+      <button class="btn btn-clear" id="clearBtn"       disabled>✖ Clear</button>
+    </div>
+
+    <div id="status">
+      <div class="spinner" id="spinner"></div>
+      <span id="statusText">Open a Meesho label PDF in this tab, then click Extract.</span>
+    </div>
+
+    <div class="summary" id="summaryRow" style="display:none;">
+      <div class="badge-box">
+        <span class="num" id="totalLabels">0</span>
+        <span class="lbl">Labels</span>
+      </div>
+      <div class="badge-box">
+        <span class="num" id="uniqueSkus">0</span>
+        <span class="lbl">Products</span>
+      </div>
+      <div class="badge-box">
+        <span class="num" id="totalQty">0</span>
+        <span class="lbl">Total Qty</span>
+      </div>
+    </div>
+
+    <div id="filterRow">
+      <input type="text" id="filterInput" placeholder="🔎  Filter by product, SKU, size, or color…">
+    </div>
+
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th style="width:28px">#</th>
+          <th>SKU</th>
+          <th>Size</th>
+          <th>Color</th>
+          <th style="width:45px; text-align:center;">Qty</th>
+        </tr>
+      </thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+
+  </div>
+
+  <div class="footer">Meesho SKU Extractor v3.0 &nbsp;|&nbsp; Grouped by Product</div>
+
+  <script src="pdf.min.js"></script>
+  <script src="jspdf.umd.min.js"></script>
+  <script src="jspdf.plugin.autotable.min.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
